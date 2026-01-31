@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>چت با کد مشترک</title>
+  <style>
+    body { font-family: Tahoma; text-align: center; padding: 30px; background: #f8f9fa; }
+    input, button { padding: 12px; margin: 8px; font-size: 18px; border-radius: 6px; }
+    button { background: #28a745; color: white; border: none; cursor: pointer; }
+    #status { margin: 20px; font-size: 20px; color: #333; }
+    #chat { width: 90%; height: 180px; margin: 20px auto; display: block; padding: 10px; font-size: 16px; }
+  </style>
+</head>
+<body>
+
+<h1>چت دو نفره با کد مشترک</h1>
+
+<input id="code" placeholder="کد مشترک رو وارد کن (مثلاً salam123)" />
+<button onclick="connect()">اتصال</button>
+
+<div id="status">منتظر کد هستید...</div>
+
+<textarea id="chat" readonly></textarea><br><br>
+<input id="msg" placeholder="پیام شما..." />
+<button onclick="send()">ارسال</button>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+let peer;
+let connection;
+const status = document.getElementById('status');
+const chat = document.getElementById('chat');
+
+function connect() {
+  const roomCode = document.getElementById('code').value.trim();
+  if (!roomCode) {
+    alert("کد رو وارد کن");
+    return;
+  }
+
+  status.innerText = "در حال اتصال...";
+
+  peer = new Peer();   // بدون مشخص کردن آیدی → خودش آیدی می‌سازه
+
+  peer.on('open', (myId) => {
+    status.innerText = `شناسه شما: ${myId}\nمنتظر کسی که کد ${roomCode} رو بزنه...`;
+
+    // تلاش برای اتصال به کد طرف
+    connection = peer.connect(roomCode);
+
+    connection.on('open', () => {
+      status.innerText = "اتصال برقرار شد ✓ حالا می‌تونی پیام بفرستی";
+    });
+
+    connection.on('data', (data) => {
+      chat.value += "دوستت: " + data + "\n";
+      chat.scrollTop = chat.scrollHeight;
+    });
+  });
+
+  // اگر کسی با کد ما بیاد
+  peer.on('connection', (incomingConnection) => {
+    connection = incomingConnection;
+    connection.on('open', () => {
+      status.innerText = "یکی با کد شما آمد! اتصال برقرار شد";
+    });
+    connection.on('data', (data) => {
+      chat.value += "دوستت: " + data + "\n";
+      chat.scrollTop = chat.scrollHeight;
+    });
+  });
+
+  peer.on('error', (err) => {
+    status.innerText = "خطا: " + err.type;
+  });
+}
+
+function send() {
+  const text = document.getElementById('msg').value.trim();
+  if (!text || !connection || !connection.open) return;
+
+  connection.send(text);
+  chat.value += "شما: " + text + "\n";
+  chat.scrollTop = chat.scrollHeight;
+  document.getElementById('msg').value = "";
+}
+</script>
+</body>
+</html>
